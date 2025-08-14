@@ -1,5 +1,5 @@
 import { Toaster } from "sonner";
-import CampaignForm from "./components/CampaignFormMinimal";
+import CampaignForm from "./components/CampaignForm";
 
 export default function App() {
   return (

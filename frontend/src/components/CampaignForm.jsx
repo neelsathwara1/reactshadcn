@@ -156,7 +156,7 @@ const CAMPAIGN_OBJECTIVES = [
 const GENDERS = ["male", "female"];
 const PLATFORMS = ["facebook", "instagram", "twitter", "linkedin", "tiktok"];
 
-export default function CampaignFormMinimal() {
+export default function CampaignForm() {
   const [formData, setFormData] = useState({
     brand_name: "",
     campaign_objective: "",
@@ -171,6 +171,8 @@ export default function CampaignFormMinimal() {
     brand_tone_voice: ""
   });
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleMultiSelect = (field, value) => {
@@ -183,10 +185,80 @@ export default function CampaignFormMinimal() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success("Campaign data submitted!");
-    console.log(formData);
+    
+    // Validate form data
+    if (!formData.brand_name || !formData.campaign_objective) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    if (formData.min_age && formData.max_age && parseInt(formData.min_age) >= parseInt(formData.max_age)) {
+      toast.error("Max age must be greater than min age");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Prepare data for API (convert strings to numbers where needed)
+      const submitData = {
+        ...formData,
+        total_budget: parseFloat(formData.total_budget),
+        campaign_duration_days: parseInt(formData.campaign_duration_days),
+        min_age: parseInt(formData.min_age),
+        max_age: parseInt(formData.max_age)
+      };
+
+      console.log("🚀 Submitting data:", submitData);
+      console.log("📡 Sending to URL: http://localhost:8001/campaigns");
+
+      const response = await fetch("http://localhost:8001/campaigns", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Tenant-ID": "default_tenant" // You can make this dynamic later
+        },
+        body: JSON.stringify(submitData)
+      });
+
+      console.log("📊 Response received:", response);
+      console.log("📊 Response status:", response.status);
+      console.log("📊 Response ok:", response.ok);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: "Unknown error" }));
+        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+      }
+
+      const result = await response.json();
+      toast.success(`Campaign "${formData.brand_name}" created successfully!`);
+      console.log("🎉 Campaign created:", result);
+
+      // Reset form after successful submission
+      setFormData({
+        brand_name: "",
+        campaign_objective: "",
+        industry_product_category: "",
+        location_geo_details: "",
+        total_budget: "",
+        campaign_duration_days: "",
+        min_age: "",
+        max_age: "",
+        target_audience_gender: [],
+        platforms: [],
+        brand_tone_voice: ""
+      });
+
+    } catch (error) {
+      console.error("❌ Error creating campaign:", error);
+      console.error("❌ Error details:", error.message);
+      console.error("❌ Error stack:", error.stack);
+      toast.error(`Failed to create campaign: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -352,9 +424,10 @@ export default function CampaignFormMinimal() {
             {/* Submit */}
             <Button
               type="submit"
-              className="w-full bg-black text-white hover:bg-neutral-800 transition-all rounded-md"
+              disabled={isSubmitting}
+              className="w-full bg-black text-white hover:bg-neutral-800 transition-all rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Save Campaign
+              {isSubmitting ? "Creating Campaign..." : "Save Campaign"}
             </Button>
 
           </form>

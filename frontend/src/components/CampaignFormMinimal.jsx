@@ -49,24 +49,54 @@ export default function CampaignFormMinimal() {
     e.preventDefault();
     setLoading(true);
 
+    // Validate form data
+    if (!formData.brand_name || !formData.campaign_objective) {
+      toast.error("Please fill in all required fields");
+      setLoading(false);
+      return;
+    }
+
+    if (formData.min_age && formData.max_age && parseInt(formData.min_age) >= parseInt(formData.max_age)) {
+      toast.error("Max age must be greater than min age");
+      setLoading(false);
+      return;
+    }
+
     try {
-      const res = await fetch("http://localhost:8000/api/campaigns", {
+      // Prepare data for API (convert strings to numbers where needed)
+      const submitData = {
+        ...formData,
+        total_budget: parseFloat(formData.total_budget),
+        campaign_duration_days: parseInt(formData.campaign_duration_days),
+        min_age: parseInt(formData.min_age),
+        max_age: parseInt(formData.max_age)
+      };
+
+      console.log("🚀 Submitting data:", submitData);
+      console.log("📡 Sending to URL: http://localhost:8001/campaigns");
+
+      const response = await fetch("http://localhost:8001/campaigns", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          total_budget: parseFloat(formData.total_budget),
-          campaign_duration_days: parseInt(formData.campaign_duration_days),
-          min_age: parseInt(formData.min_age),
-          max_age: parseInt(formData.max_age),
-        })
+        headers: {
+          "Content-Type": "application/json",
+          "X-Tenant-ID": "default_tenant"
+        },
+        body: JSON.stringify(submitData)
       });
 
-      const data = await res.json();
+      console.log("📊 Response received:", response);
+      console.log("📊 Response status:", response.status);
 
-      if (!res.ok) throw new Error(data.message || "Failed to save campaign");
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: "Unknown error" }));
+        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+      }
 
-      toast.success(data.message || "Campaign saved successfully!");
+      const result = await response.json();
+      toast.success(`Campaign "${formData.brand_name}" created successfully!`);
+      console.log("🎉 Campaign created:", result);
+
+      // Reset form after successful submission
       setFormData({
         brand_name: "",
         campaign_objective: "",
@@ -80,8 +110,10 @@ export default function CampaignFormMinimal() {
         platforms: [],
         brand_tone_voice: ""
       });
+
     } catch (error) {
-      toast.error(error.message || "Something went wrong");
+      console.error("❌ Error creating campaign:", error);
+      toast.error(`Failed to create campaign: ${error.message}`);
     } finally {
       setLoading(false);
     }
